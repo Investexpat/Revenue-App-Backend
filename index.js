@@ -15,6 +15,7 @@ const clientInvestmentRoutes = require('./routes/clientInvestmentRoutes');
 const insurancePremiumRoutes = require('./routes/insurancePremiumRoutes');
 const loanRoutes = require('./routes/loanRoutes');
 const lossRoutes = require('./routes/lossRoutes');
+const membershipRoutes = require('./routes/membershipRoutes');
 
 const port = process.env.PORT || 5000;
 
@@ -74,6 +75,7 @@ app.use('/client-investments', clientInvestmentRoutes);
 app.use('/insurance-premiums', insurancePremiumRoutes);
 app.use('/loans', loanRoutes);
 app.use('/losses', lossRoutes);
+app.use('/memberships', membershipRoutes);
 
 app.use((req, res, next) => {
   next();
