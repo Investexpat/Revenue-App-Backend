@@ -22,6 +22,7 @@ const corsOption = {
   origin: [
     'http://localhost:5173',
     'http://localhost:5174',
+    'https://invest-expat.netlify.app',
   ],
   methods: 'GET,POST,PUT,DELETE,PATCH',
   credentials: true,
