@@ -1,7 +1,7 @@
 const { MongoClient, ServerApiVersion } = require('mongodb');
 require('dotenv').config();
 
-const uri = `mongodb+srv://invest-exp:${process.env.DB_PASS}@cluster0.vytfagg.mongodb.net/?appName=Cluster0`;
+const uri = process.env.MONGO_URI;
 
 const client = new MongoClient(uri, {
   serverApi: {
@@ -26,4 +26,6 @@ async function testConnection() {
   }
 }
 
-testConnection();
+(async () => {
+  await testConnection();
+})();
