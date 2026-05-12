@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const lossSchema = new mongoose.Schema({
   userId: { type: String, required: true },
+  date: { type: Date },
   name: { type: String, required: true },
   investmentsLoss: { type: Number, default: 0 },
   savingPlansLoss: { type: Number, default: 0 },

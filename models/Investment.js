@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 
 const investmentSchema = new mongoose.Schema({
   userId: { type: String, required: true },
+  date: { type: Date },
   name: { type: String, required: true },
   investedAssets: { type: Number, default: 0 },
   agioPercent: { type: Number, default: 0 },

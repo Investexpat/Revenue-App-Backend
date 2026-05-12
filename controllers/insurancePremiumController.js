@@ -2,7 +2,7 @@ const InsurancePremium = require("../models/InsurancePremium");
 
 const createInsurancePremium = async (req, res) => {
   try {
-    const { name, type, premiums, commission, notes } = req.body;
+    const { date, name, type, premiums, commission, notes } = req.body;
 
     if (!name || !type) {
       return res.status(400).json({ message: "Name and type are required" });
@@ -10,6 +10,7 @@ const createInsurancePremium = async (req, res) => {
 
     const insurancePremium = await InsurancePremium.create({
       userId: req.user.userId,
+      date: date ? new Date(date) : new Date(),
       name,
       type,
       premiums: premiums || 0,
@@ -22,7 +23,7 @@ const createInsurancePremium = async (req, res) => {
       insurancePremium,
     });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error(err); res.status(500).json({ message: "Internal server error" });
   }
 };
 
@@ -44,9 +45,9 @@ const getInsurancePremiums = async (req, res) => {
     
     if (req.query.year || req.query.month) {
       filtered = insurancePremiums.filter(ins => {
-        const created = new Date(ins.createdAt);
-        const insYear = created.getFullYear().toString();
-        const insMonth = (created.getMonth() + 1).toString();
+        const ref = new Date(ins.date || ins.createdAt);
+        const insYear = ref.getFullYear().toString();
+        const insMonth = (ref.getMonth() + 1).toString();
         
         if (req.query.year && req.query.year !== insYear) return false;
         if (req.query.month && req.query.month !== insMonth) return false;
@@ -56,22 +57,23 @@ const getInsurancePremiums = async (req, res) => {
     
     res.json(filtered);
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error(err); res.status(500).json({ message: "Internal server error" });
   }
 };
 
 const updateInsurancePremium = async (req, res) => {
   try {
     const { id } = req.params;
-    const { name, type, premiums, commission, status, notes } = req.body;
+    const { date, name, type, premiums, commission, status, notes } = req.body;
 
-    const query = req.user.role === 'admin' 
-      ? { _id: id } 
+    const query = req.user.role === 'admin'
+      ? { _id: id }
       : { _id: id, userId: req.user.userId };
 
     const insurancePremium = await InsurancePremium.findOneAndUpdate(
       query,
       {
+        ...(date ? { date: new Date(date) } : {}),
         name,
         type,
         premiums: premiums || 0,
@@ -88,7 +90,7 @@ const updateInsurancePremium = async (req, res) => {
 
     res.json({ message: "Insurance premium updated", insurancePremium });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error(err); res.status(500).json({ message: "Internal server error" });
   }
 };
 
@@ -108,7 +110,7 @@ const deleteInsurancePremium = async (req, res) => {
 
     res.json({ message: "Insurance premium deleted" });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error(err); res.status(500).json({ message: "Internal server error" });
   }
 };
 

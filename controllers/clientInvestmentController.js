@@ -33,7 +33,7 @@ const createClientInvestment = async (req, res) => {
       clientInvestment,
     });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error(err); res.status(500).json({ message: "Internal server error" });
   }
 };
 
@@ -67,7 +67,7 @@ const getClientInvestments = async (req, res) => {
     
     res.json(filtered);
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error(err); res.status(500).json({ message: "Internal server error" });
   }
 };
 
@@ -113,7 +113,7 @@ const updateClientInvestment = async (req, res) => {
 
     res.json({ message: "Client investment updated", clientInvestment });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error(err); res.status(500).json({ message: "Internal server error" });
   }
 };
 
@@ -137,7 +137,7 @@ const deleteClientInvestment = async (req, res) => {
 
     res.json({ message: "Client investment deleted" });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error(err); res.status(500).json({ message: "Internal server error" });
   }
 };
 

@@ -4,8 +4,7 @@ const generateUserId = require("../utils/generateUserId");
 
 const createUser = async (req, res) => {
   try {
-    const { name, email, password, role, adminKey } = req.body;
-    console.log("Creating user with data:", { name, email });
+    const { name, email, password, role } = req.body;
 
     if (!name || !password) {
       return res.status(400).json({ message: "Required fields missing" });
@@ -14,13 +13,7 @@ const createUser = async (req, res) => {
     const userId = await generateUserId();
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    let userRole = "user";
-    
-    if (req.user && req.user.role === "admin" && role) {
-      userRole = role;
-    } else if (adminKey === process.env.ADMIN_CREATE_KEY) {
-      userRole = role || "user";
-    }
+    const userRole = req.user && req.user.role === "admin" && role ? role : "user";
 
     const newUser = await User.create({
       userId,
@@ -40,7 +33,7 @@ const createUser = async (req, res) => {
     });
 
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error(err); res.status(500).json({ message: "Internal server error" });
   }
 };
 
@@ -68,8 +61,8 @@ const loginUser = async (req, res) => {
 
     const token = require('jsonwebtoken').sign(
       { id: user._id, userId: user.userId, role: user.role },
-      process.env.JWT_SECRET || 'your-secret-key',
-      { expiresIn: '7d' }
+      process.env.JWT_SECRET,
+      { expiresIn: '1d' }
     );
 
     res.status(200).json({
@@ -83,7 +76,7 @@ const loginUser = async (req, res) => {
       },
     });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error(err); res.status(500).json({ message: "Internal server error" });
   }
 };
 
@@ -112,7 +105,47 @@ const updateUserRole = async (req, res) => {
       role: updatedUser.role,
     });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error(err); res.status(500).json({ message: "Internal server error" });
+  }
+};
+
+const updateUser = async (req, res) => {
+  try {
+    const { userId } = req.params;
+    const { name, email, role } = req.body;
+
+    if (!userId) {
+      return res.status(400).json({ message: "userId is required" });
+    }
+
+    const update = {};
+    if (typeof name === "string" && name.trim()) update.name = name.trim();
+    if (typeof email === "string") update.email = email.trim().toLowerCase();
+    if (typeof role === "string" && role) update.role = role;
+
+    if (Object.keys(update).length === 0) {
+      return res.status(400).json({ message: "Nothing to update" });
+    }
+
+    const updatedUser = await User.findOneAndUpdate(
+      { userId },
+      update,
+      { new: true, runValidators: true }
+    ).select("-password");
+
+    if (!updatedUser) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    res.status(200).json({
+      message: "User updated",
+      user: updatedUser,
+    });
+  } catch (err) {
+    if (err && err.code === 11000) {
+      return res.status(409).json({ message: "Email already in use" });
+    }
+    console.error(err); res.status(500).json({ message: "Internal server error" });
   }
 };
 
@@ -136,8 +169,25 @@ const deleteUser = async (req, res) => {
       name: deletedUser.name,
     });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error(err); res.status(500).json({ message: "Internal server error" });
   }
 };
 
-module.exports = { createUser, loginUser, updateUserRole, deleteUser };
+const getMe = async (req, res) => {
+  try {
+    const user = await User.findOne({ userId: req.user.userId }, '-password');
+    if (!user) {
+      return res.status(401).json({ message: "User not found", code: "USER_NOT_FOUND" });
+    }
+    res.json({
+      userId: user.userId,
+      email: user.email,
+      name: user.name,
+      role: user.role,
+    });
+  } catch (err) {
+    console.error(err); res.status(500).json({ message: "Internal server error" });
+  }
+};
+
+module.exports = { createUser, loginUser, updateUserRole, updateUser, deleteUser, getMe };

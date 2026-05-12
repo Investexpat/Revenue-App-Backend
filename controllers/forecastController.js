@@ -3,7 +3,7 @@ const mongoose = require('mongoose');
 
 const createForecast = async (req, res) => {
   try {
-    const { clientName, advisingOn, expectedRevenue, actualRevenue, year, month } = req.body;
+    const { date, clientName, advisingOn, expectedRevenue, actualRevenue, year, month } = req.body;
 
     if (!clientName) {
       return res.status(400).json({ message: "Client name is required" });
@@ -11,6 +11,7 @@ const createForecast = async (req, res) => {
 
     const forecast = await Forecast.create({
       userId: req.user.userId,
+      date: date ? new Date(date) : new Date(),
       clientName,
       advisingOn,
       expectedRevenue: expectedRevenue || 0,
@@ -24,7 +25,7 @@ const createForecast = async (req, res) => {
       forecast,
     });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error(err); res.status(500).json({ message: "Internal server error" });
   }
 };
 
@@ -46,9 +47,9 @@ const getForecasts = async (req, res) => {
     
     if (req.query.year || req.query.month) {
       filtered = forecasts.filter(forecast => {
-        const created = new Date(forecast.createdAt);
-        const forecastYear = created.getFullYear().toString();
-        const forecastMonth = (created.getMonth() + 1).toString();
+        const ref = new Date(forecast.date || forecast.createdAt);
+        const forecastYear = ref.getFullYear().toString();
+        const forecastMonth = (ref.getMonth() + 1).toString();
         
         if (req.query.year && req.query.year !== forecastYear) return false;
         if (req.query.month && req.query.month !== forecastMonth) return false;
@@ -58,7 +59,7 @@ const getForecasts = async (req, res) => {
     
     res.json(filtered);
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error(err); res.status(500).json({ message: "Internal server error" });
   }
 };
 
@@ -70,15 +71,15 @@ const updateForecast = async (req, res) => {
       return res.status(400).json({ message: "Invalid forecast ID" });
     }
 
-    const { clientName, advisingOn, expectedRevenue, actualRevenue, year, month } = req.body;
+    const { date, clientName, advisingOn, expectedRevenue, actualRevenue, year, month } = req.body;
 
-    const query = req.user.role === 'admin' 
-      ? { _id: id } 
+    const query = req.user.role === 'admin'
+      ? { _id: id }
       : { _id: id, userId: req.user.userId };
 
     const forecast = await Forecast.findOneAndUpdate(
       query,
-      { clientName, advisingOn, expectedRevenue, actualRevenue, year, month },
+      { ...(date ? { date: new Date(date) } : {}), clientName, advisingOn, expectedRevenue, actualRevenue, year, month },
       { new: true }
     );
 
@@ -88,7 +89,7 @@ const updateForecast = async (req, res) => {
 
     res.json({ message: "Forecast updated", forecast });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error(err); res.status(500).json({ message: "Internal server error" });
   }
 };
 
@@ -112,7 +113,7 @@ const deleteForecast = async (req, res) => {
 
     res.json({ message: "Forecast deleted" });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error(err); res.status(500).json({ message: "Internal server error" });
   }
 };
 

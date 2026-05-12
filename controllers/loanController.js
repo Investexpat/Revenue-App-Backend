@@ -6,7 +6,7 @@ const calculateCommission = (amount, bagPercent) => {
 
 const createLoan = async (req, res) => {
   try {
-    const { name, amount, bagPercent, notes } = req.body;
+    const { date, name, amount, bagPercent, notes } = req.body;
 
     if (!name) {
       return res.status(400).json({ message: "Name is required" });
@@ -16,6 +16,7 @@ const createLoan = async (req, res) => {
 
     const loan = await Loan.create({
       userId: req.user.userId,
+      date: date ? new Date(date) : new Date(),
       name,
       amount: amount || 0,
       bagPercent: bagPercent || 0,
@@ -28,7 +29,7 @@ const createLoan = async (req, res) => {
       loan,
     });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error(err); res.status(500).json({ message: "Internal server error" });
   }
 };
 
@@ -50,10 +51,10 @@ const getLoans = async (req, res) => {
     
     if (req.query.year || req.query.month) {
       filtered = loans.filter(loan => {
-        const created = new Date(loan.createdAt);
-        const loanYear = created.getFullYear().toString();
-        const loanMonth = (created.getMonth() + 1).toString();
-        
+        const ref = new Date(loan.date || loan.createdAt);
+        const loanYear = ref.getFullYear().toString();
+        const loanMonth = (ref.getMonth() + 1).toString();
+
         if (req.query.year && req.query.year !== loanYear) return false;
         if (req.query.month && req.query.month !== loanMonth) return false;
         return true;
@@ -62,24 +63,25 @@ const getLoans = async (req, res) => {
     
     res.json(filtered);
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error(err); res.status(500).json({ message: "Internal server error" });
   }
 };
 
 const updateLoan = async (req, res) => {
   try {
     const { id } = req.params;
-    const { name, amount, bagPercent, status, notes } = req.body;
+    const { date, name, amount, bagPercent, status, notes } = req.body;
 
     const commission = calculateCommission(amount || 0, bagPercent || 0);
 
-    const query = req.user.role === 'admin' 
-      ? { _id: id } 
+    const query = req.user.role === 'admin'
+      ? { _id: id }
       : { _id: id, userId: req.user.userId };
 
     const loan = await Loan.findOneAndUpdate(
       query,
       {
+        ...(date ? { date: new Date(date) } : {}),
         name,
         amount: amount || 0,
         bagPercent: bagPercent || 0,
@@ -96,7 +98,7 @@ const updateLoan = async (req, res) => {
 
     res.json({ message: "Loan updated", loan });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error(err); res.status(500).json({ message: "Internal server error" });
   }
 };
 
@@ -116,7 +118,7 @@ const deleteLoan = async (req, res) => {
 
     res.json({ message: "Loan deleted" });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error(err); res.status(500).json({ message: "Internal server error" });
   }
 };
 

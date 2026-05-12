@@ -14,7 +14,7 @@ const calculateManagementFeeQuarter = (investedAssets, savingPlans, managementFe
 
 const createInvestment = async (req, res) => {
   try {
-    const { name, investedAssets, agioPercent, savingPlans, savingPlansPercent, managementFee, notes } = req.body;
+    const { date, name, investedAssets, agioPercent, savingPlans, savingPlansPercent, managementFee, notes } = req.body;
 
     if (!name) {
       return res.status(400).json({ message: "Name is required" });
@@ -26,6 +26,7 @@ const createInvestment = async (req, res) => {
 
     const investment = await Investment.create({
       userId: req.user.userId,
+      date: date ? new Date(date) : new Date(),
       name,
       investedAssets: investedAssets || 0,
       agioPercent: agioPercent || 0,
@@ -43,7 +44,7 @@ const createInvestment = async (req, res) => {
       investment,
     });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error(err); res.status(500).json({ message: "Internal server error" });
   }
 };
 
@@ -65,9 +66,9 @@ const getInvestments = async (req, res) => {
     
     if (req.query.year || req.query.month) {
       filtered = investments.filter(inv => {
-        const created = new Date(inv.createdAt);
-        const invYear = created.getFullYear().toString();
-        const invMonth = (created.getMonth() + 1).toString();
+        const ref = new Date(inv.date || inv.createdAt);
+        const invYear = ref.getFullYear().toString();
+        const invMonth = (ref.getMonth() + 1).toString();
         
         if (req.query.year && req.query.year !== invYear) return false;
         if (req.query.month && req.query.month !== invMonth) return false;
@@ -77,14 +78,14 @@ const getInvestments = async (req, res) => {
     
     res.json(filtered);
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error(err); res.status(500).json({ message: "Internal server error" });
   }
 };
 
 const updateInvestment = async (req, res) => {
   try {
     const { id } = req.params;
-    const { name, investedAssets, agioPercent, savingPlans, savingPlansPercent, managementFee, status, notes } = req.body;
+    const { date, name, investedAssets, agioPercent, savingPlans, savingPlansPercent, managementFee, status, notes } = req.body;
 
     const agioCharge = calculateAgioCharge(investedAssets || 0, agioPercent || 0);
     const savingAgioCharge = calculateSavingAgioCharge(savingPlans || 0, savingPlansPercent || 0);
@@ -97,6 +98,7 @@ const updateInvestment = async (req, res) => {
     const investment = await Investment.findOneAndUpdate(
       query,
       {
+        ...(date ? { date: new Date(date) } : {}),
         name,
         investedAssets: investedAssets || 0,
         agioPercent: agioPercent || 0,
@@ -118,7 +120,7 @@ const updateInvestment = async (req, res) => {
 
     res.json({ message: "Investment updated", investment });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error(err); res.status(500).json({ message: "Internal server error" });
   }
 };
 
@@ -138,7 +140,7 @@ const deleteInvestment = async (req, res) => {
 
     res.json({ message: "Investment deleted" });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error(err); res.status(500).json({ message: "Internal server error" });
   }
 };
 

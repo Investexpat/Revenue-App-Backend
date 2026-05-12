@@ -2,19 +2,20 @@ const Membership = require("../models/Membership");
 
 const createMembership = async (req, res) => {
   try {
-    const { name, memberships, notes } = req.body;
+    const { date, name, memberships, notes } = req.body;
     if (!name) {
       return res.status(400).json({ message: "Name is required" });
     }
     const membership = await Membership.create({
       userId: req.user.userId,
+      date: date ? new Date(date) : new Date(),
       name,
       memberships: memberships || 0,
       notes,
     });
     res.status(201).json({ message: "Membership created", membership });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error(err); res.status(500).json({ message: "Internal server error" });
   }
 };
 
@@ -32,9 +33,9 @@ const getMemberships = async (req, res) => {
     let filtered = memberships;
     if (req.query.year || req.query.month) {
       filtered = memberships.filter((m) => {
-        const created = new Date(m.createdAt);
-        const y = created.getFullYear().toString();
-        const mo = (created.getMonth() + 1).toString();
+        const ref = new Date(m.date || m.createdAt);
+        const y = ref.getFullYear().toString();
+        const mo = (ref.getMonth() + 1).toString();
         if (req.query.year && req.query.year !== y) return false;
         if (req.query.month && req.query.month !== mo) return false;
         return true;
@@ -43,14 +44,14 @@ const getMemberships = async (req, res) => {
 
     res.json(filtered);
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error(err); res.status(500).json({ message: "Internal server error" });
   }
 };
 
 const updateMembership = async (req, res) => {
   try {
     const { id } = req.params;
-    const { name, memberships, notes } = req.body;
+    const { date, name, memberships, notes } = req.body;
     const query =
       req.user.role === "admin"
         ? { _id: id }
@@ -58,7 +59,7 @@ const updateMembership = async (req, res) => {
 
     const membership = await Membership.findOneAndUpdate(
       query,
-      { name, memberships: memberships || 0, notes },
+      { ...(date ? { date: new Date(date) } : {}), name, memberships: memberships || 0, notes },
       { new: true },
     );
 
@@ -67,7 +68,7 @@ const updateMembership = async (req, res) => {
     }
     res.json({ message: "Membership updated", membership });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error(err); res.status(500).json({ message: "Internal server error" });
   }
 };
 
@@ -85,7 +86,7 @@ const deleteMembership = async (req, res) => {
     }
     res.json({ message: "Membership deleted" });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error(err); res.status(500).json({ message: "Internal server error" });
   }
 };
 

@@ -1,12 +1,21 @@
 require('dotenv').config();
 
+if (!process.env.JWT_SECRET) {
+  console.error('JWT_SECRET is not set');
+  process.exit(1);
+}
+
 const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
 const cors = require('cors');
+const helmet = require('helmet');
+const rateLimit = require('express-rate-limit');
 const express = require('express');
 const mongoose = require('mongoose');
 const jwt = require('jsonwebtoken');
 const User = require('./models/User');
+const verifyToken = require('./middleware/authMiddleware');
 const app = express();
+app.set('trust proxy', 1);
 const userRoutes = require('./routes/userRoutes');
 const investmentRoutes = require('./routes/investmentRoutes');
 const pensionPlanRoutes = require('./routes/pensionPlanRoutes');
@@ -24,29 +33,36 @@ const corsOption = {
     'http://localhost:5173',
     'http://localhost:5174',
     'https://invest-expat.netlify.app',
+    'https://thesaurus-anniversary-spencer-rings.trycloudflare.com',
   ],
   methods: 'GET,POST,PUT,DELETE,PATCH',
   credentials: true,
   optionsSuccessStatus: 200,
 };
 
+app.use(helmet());
 app.use(cors(corsOption));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-const verifyToken = (req, res, next) => {
-  const token = req.headers.authorization?.split(' ')[1];
-  if (!token) {
-    return res.status(401).json({ message: 'Access token required' });
-  }
-  try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'your-secret-key');
-    req.user = decoded;
-    next();
-  } catch (err) {
-    res.status(403).json({ message: 'Invalid token' });
-  }
-};
+const generalLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+app.use(generalLimiter);
+app.use('/users/login', authLimiter);
+app.use('/users', (req, res, next) => {
+  if (req.method === 'POST' && req.path === '/') return authLimiter(req, res, next);
+  next();
+});
 
 const adminOnly = (req, res, next) => {
   if (!req.user) {
@@ -63,7 +79,7 @@ app.get('/users/list', verifyToken, adminOnly, async (req, res) => {
     const users = await User.find({}, '-password').sort({ createdAt: -1 });
     res.json(users);
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error(err); res.status(500).json({ message: "Internal server error" });
   }
 });
 
@@ -76,10 +92,6 @@ app.use('/insurance-premiums', insurancePremiumRoutes);
 app.use('/loans', loanRoutes);
 app.use('/losses', lossRoutes);
 app.use('/memberships', membershipRoutes);
-
-app.use((req, res, next) => {
-  next();
-});
 
 app.get('/', (req, res) => {
   res.send('server running ok');
