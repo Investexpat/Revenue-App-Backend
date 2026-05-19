@@ -4,7 +4,7 @@ const generateUserId = require("../utils/generateUserId");
 
 const createUser = async (req, res) => {
   try {
-    const { name, email, password, role } = req.body;
+    const { name, email, password, role, commission } = req.body;
 
     if (!name || !password) {
       return res.status(400).json({ message: "Required fields missing" });
@@ -13,7 +13,11 @@ const createUser = async (req, res) => {
     const userId = await generateUserId();
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    const userRole = req.user && req.user.role === "admin" && role ? role : "user";
+    const isAdminCreator = req.user && req.user.role === "admin";
+    const userRole = isAdminCreator && role ? role : "user";
+    const commissionValue = isAdminCreator && commission !== undefined && commission !== null && commission !== ""
+      ? Math.max(0, Number(commission) || 0)
+      : 0;
 
     const newUser = await User.create({
       userId,
@@ -21,6 +25,7 @@ const createUser = async (req, res) => {
       name,
       password: hashedPassword,
       role: userRole,
+      commission: commissionValue,
       createdBy: req.user?.id,
     });
 
@@ -30,6 +35,7 @@ const createUser = async (req, res) => {
       email: newUser.email,
       name: newUser.name,
       role: newUser.role,
+      commission: newUser.commission,
     });
 
   } catch (err) {
@@ -112,7 +118,7 @@ const updateUserRole = async (req, res) => {
 const updateUser = async (req, res) => {
   try {
     const { userId } = req.params;
-    const { name, email, role } = req.body;
+    const { name, email, role, commission } = req.body;
 
     if (!userId) {
       return res.status(400).json({ message: "userId is required" });
@@ -122,6 +128,10 @@ const updateUser = async (req, res) => {
     if (typeof name === "string" && name.trim()) update.name = name.trim();
     if (typeof email === "string") update.email = email.trim().toLowerCase();
     if (typeof role === "string" && role) update.role = role;
+    if (commission !== undefined && commission !== null && commission !== "") {
+      const parsed = Number(commission);
+      if (Number.isFinite(parsed)) update.commission = Math.max(0, parsed);
+    }
 
     if (Object.keys(update).length === 0) {
       return res.status(400).json({ message: "Nothing to update" });
@@ -184,6 +194,7 @@ const getMe = async (req, res) => {
       email: user.email,
       name: user.name,
       role: user.role,
+      commission: user.commission,
     });
   } catch (err) {
     console.error(err); res.status(500).json({ message: "Internal server error" });
