@@ -16,7 +16,7 @@ const createUser = async (req, res) => {
     const isAdminCreator = req.user && req.user.role === "admin";
     const userRole = isAdminCreator && role ? role : "user";
     const commissionValue = isAdminCreator && commission !== undefined && commission !== null && commission !== ""
-      ? Math.max(0, Number(commission) || 0)
+      ? Math.min(100, Math.max(0, Number(commission) || 0))
       : 0;
 
     const newUser = await User.create({
@@ -130,7 +130,7 @@ const updateUser = async (req, res) => {
     if (typeof role === "string" && role) update.role = role;
     if (commission !== undefined && commission !== null && commission !== "") {
       const parsed = Number(commission);
-      if (Number.isFinite(parsed)) update.commission = Math.max(0, parsed);
+      if (Number.isFinite(parsed)) update.commission = Math.min(100, Math.max(0, parsed));
     }
 
     if (Object.keys(update).length === 0) {
