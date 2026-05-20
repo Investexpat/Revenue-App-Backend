@@ -76,8 +76,12 @@ const adminOnly = (req, res, next) => {
 
 app.get('/users/list', verifyToken, adminOnly, async (req, res) => {
   try {
-    const users = await User.find({}, '-password').sort({ createdAt: -1 });
-    res.json(users);
+    const users = await User.find({}, '-password').sort({ createdAt: -1 }).lean();
+    const normalized = users.map((u) => ({
+      ...u,
+      commission: typeof u.commission === 'number' ? u.commission : 0,
+    }));
+    res.json(normalized);
   } catch (err) {
     console.error(err); res.status(500).json({ message: "Internal server error" });
   }
