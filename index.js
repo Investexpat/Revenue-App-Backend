@@ -33,17 +33,29 @@ const corsOption = {
     'http://localhost:5173',
     'http://localhost:5174',
     'https://invest-expat.netlify.app',
-    'https://thesaurus-anniversary-spencer-rings.trycloudflare.com','https://id-preview--24ef0607-ff47-485b-864f-45d4991d9c8c.lovable.app',
-'https://24ef0607-ff47-485b-864f-45d4991d9c8c.lovable.app'
+    'https://thesaurus-anniversary-spencer-rings.trycloudflare.com',
+    'https://id-preview--24ef0607-ff47-485b-864f-45d4991d9c8c.lovable.app',
+    'https://24ef0607-ff47-485b-864f-45d4991d9c8c.lovable.app',
+    'https://24ef0607-ff47-485b-864f-45d4991d9c8c.lovableproject.com',
   ],
-  methods: 'GET,POST,PUT,DELETE,PATCH',
+
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+
+  allowedHeaders: ['Content-Type', 'Authorization'],
+
   credentials: true,
-  optionsSuccessStatus: 200,
+
+  optionsSuccessStatus: 204,
 };
 
 app.use(helmet());
+
 app.use(cors(corsOption));
+
+app.options('*', cors(corsOption));
+
 app.use(express.json());
+
 app.use(express.urlencoded({ extended: true }));
 
 const generalLimiter = rateLimit({
