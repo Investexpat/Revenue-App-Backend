@@ -52,7 +52,8 @@ app.use(helmet());
 
 app.use(cors(corsOption));
 
-app.options('*', cors(corsOption));
+app.options('/*splat', cors(corsOption));
+
 
 app.use(express.json());
 
