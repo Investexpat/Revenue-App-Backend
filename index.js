@@ -38,11 +38,8 @@ const corsOption = {
     'https://24ef0607-ff47-485b-864f-45d4991d9c8c.lovable.app',
     'https://24ef0607-ff47-485b-864f-45d4991d9c8c.lovableproject.com',
   ],
-
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-
-  allowedHeaders: ['Content-Type', 'Authorization'],
-
+  allowedHeaders: ['Content-Type', 'Authorization', 'ngrok-skip-browser-warning'],
   credentials: true,
 
   optionsSuccessStatus: 204,
