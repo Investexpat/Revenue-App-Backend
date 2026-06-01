@@ -33,6 +33,7 @@ const corsOption = {
     'http://localhost:5173',
     'http://localhost:5174',
     'https://invest-expat.netlify.app',
+    'https://revenue.investexpat.com',
     'https://thesaurus-anniversary-spencer-rings.trycloudflare.com',
     'https://id-preview--24ef0607-ff47-485b-864f-45d4991d9c8c.lovable.app',
     'https://24ef0607-ff47-485b-864f-45d4991d9c8c.lovable.app',
