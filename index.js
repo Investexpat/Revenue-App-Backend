@@ -69,12 +69,21 @@ const authLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
 });
+const forgotPasswordLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
 app.use(generalLimiter);
 app.use('/users/login', authLimiter);
 app.use('/users', (req, res, next) => {
   if (req.method === 'POST' && req.path === '/') return authLimiter(req, res, next);
   next();
 });
+app.use('/users/forgot-password/request-otp', forgotPasswordLimiter);
+app.use('/users/forgot-password/verify-otp', forgotPasswordLimiter);
+app.use('/users/reveal-password', forgotPasswordLimiter);
 
 const adminOnly = (req, res, next) => {
   if (!req.user) {

@@ -1,3 +1,4 @@
+const jwt = require('jsonwebtoken');
 const User = require("../models/User");
 const bcrypt = require("bcryptjs");
 const generateUserId = require("../utils/generateUserId");
@@ -28,6 +29,22 @@ const createUser = async (req, res) => {
       commission: commissionValue,
       createdBy: req.user?.id,
     });
+
+    if (isAdminCreator && email) {
+      try {
+        const token = crypto.randomBytes(32).toString("hex");
+
+        await PasswordReveal.create({
+          token,
+          email,
+          plainPassword: password,
+        });
+
+        await sendNewUserEmail({ to: email, name, token });
+      } catch (mailErr) {
+        console.error("Failed to send welcome email:", mailErr.message);
+      }
+    }
 
     res.status(201).json({
       message: "User created",
@@ -201,4 +218,157 @@ const getMe = async (req, res) => {
   }
 };
 
-module.exports = { createUser, loginUser, updateUserRole, updateUser, deleteUser, getMe };
+const crypto = require("crypto");
+const PasswordResetOtp = require("../models/PasswordResetOtp");
+const PasswordReveal = require("../models/PasswordReveal");
+const { sendOtpEmail, sendNewUserEmail } = require("../utils/mailer");
+
+const requestPasswordResetOtp = async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    if (!email) {
+      return res.status(400).json({ message: "Email is required" });
+    }
+
+    const user = await User.findOne({ email: email.toLowerCase().trim() });
+
+    if (!user) {
+      return res.json({ message: "If an account with that email exists, a verification code has been sent." });
+    }
+
+    const otp = String(Math.floor(100000 + Math.random() * 900000));
+    const hashedOtp = crypto.createHash("sha256").update(otp).digest("hex");
+
+    await PasswordResetOtp.create({
+      email: email.toLowerCase().trim(),
+      hashedOtp,
+      expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+    });
+
+    try {
+      await sendOtpEmail({ to: email, otp });
+    } catch (mailErr) {
+      console.error("Failed to send OTP email:", mailErr.message);
+      return res.status(500).json({ message: "Failed to send verification code. Please try again." });
+    }
+
+    res.json({ message: "If an account with that email exists, a verification code has been sent." });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Internal server error" });
+  }
+};
+
+const verifyPasswordResetOtp = async (req, res) => {
+  try {
+    const { email, otp } = req.body;
+
+    if (!email || !otp) {
+      return res.status(400).json({ message: "Email and verification code are required" });
+    }
+
+    const record = await PasswordResetOtp.findOne({
+      email: email.toLowerCase().trim(),
+      consumed: false,
+      expiresAt: { $gt: new Date() },
+    }).sort({ createdAt: -1 });
+
+    if (!record) {
+      return res.status(400).json({ message: "Invalid or expired verification code" });
+    }
+
+    if (record.attempts >= record.maxAttempts) {
+      record.consumed = true;
+      await record.save();
+      return res.status(400).json({ message: "Too many attempts. Please request a new code." });
+    }
+
+    const hashedInput = crypto.createHash("sha256").update(otp).digest("hex");
+
+    if (record.hashedOtp !== hashedInput) {
+      record.attempts += 1;
+      await record.save();
+      return res.status(400).json({ message: "Invalid verification code" });
+    }
+
+    record.consumed = true;
+    await record.save();
+
+    const resetToken = jwt.sign(
+      { purpose: "password-reset", email: email.toLowerCase().trim() },
+      process.env.JWT_SECRET,
+      { expiresIn: "10m" }
+    );
+
+    res.json({ message: "Code verified", resetToken });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Internal server error" });
+  }
+};
+
+const resetPasswordWithOtp = async (req, res) => {
+  try {
+    const { resetToken, email, newPassword } = req.body;
+
+    if (!resetToken || !email || !newPassword) {
+      return res.status(400).json({ message: "Reset token, email, and new password are required" });
+    }
+
+    let decoded;
+    try {
+      decoded = jwt.verify(resetToken, process.env.JWT_SECRET);
+    } catch {
+      return res.status(400).json({ message: "Invalid or expired reset token" });
+    }
+
+    if (decoded.purpose !== "password-reset" || decoded.email !== email.toLowerCase().trim()) {
+      return res.status(400).json({ message: "Invalid reset token" });
+    }
+
+    if (newPassword.length < 6) {
+      return res.status(400).json({ message: "Password must be at least 6 characters" });
+    }
+
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+
+    await User.findOneAndUpdate({ email: email.toLowerCase().trim() }, { password: hashedPassword });
+
+    await PasswordResetOtp.updateMany(
+      { email: email.toLowerCase().trim(), consumed: false },
+      { consumed: true }
+    );
+
+    res.json({ message: "Password updated successfully" });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Internal server error" });
+  }
+};
+
+const revealPassword = async (req, res) => {
+  try {
+    const { token } = req.query;
+
+    if (!token) {
+      return res.status(400).json({ message: "Token is required" });
+    }
+
+    const record = await PasswordReveal.findOne({ token, consumed: false });
+
+    if (!record) {
+      return res.status(404).json({ message: "This link has expired or already been used." });
+    }
+
+    record.consumed = true;
+    await record.save();
+
+    res.json({ password: record.plainPassword });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Internal server error" });
+  }
+};
+
+module.exports = { createUser, loginUser, updateUserRole, updateUser, deleteUser, getMe, requestPasswordResetOtp, verifyPasswordResetOtp, resetPasswordWithOtp, revealPassword };
