@@ -30,11 +30,7 @@ const deriveStoredPeriod = ({ date, year, month }) => {
 
 const getRecordPeriod = (record) => {
   if (!record || typeof record !== "object") return { year: "", month: "" };
-  return deriveStoredPeriod({
-    date: record.date || record.createdAt,
-    year: record.year,
-    month: record.month,
-  });
+  return fromDate(record.date || record.createdAt);
 };
 
 const matchesPeriod = (record, filters = {}) => {

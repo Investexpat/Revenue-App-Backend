@@ -1,5 +1,5 @@
 const InsurancePremium = require("../models/InsurancePremium");
-const { deriveStoredPeriod, matchesPeriod } = require("../utils/period");
+const { matchesPeriod } = require("../utils/period");
 
 const createInsurancePremium = async (req, res) => {
   try {
@@ -9,15 +9,13 @@ const createInsurancePremium = async (req, res) => {
       return res.status(400).json({ message: "Name and type are required" });
     }
 
-    const storedPeriod = deriveStoredPeriod({ date, year, month });
-
     const insurancePremium = await InsurancePremium.create({
       userId: req.user.userId,
       date: date ? new Date(date) : new Date(),
       name,
       type,
-      year: storedPeriod.year,
-      month: storedPeriod.month,
+      year,
+      month,
       premiums: premiums || 0,
       commission: commission || 0,
       notes,
@@ -62,7 +60,6 @@ const updateInsurancePremium = async (req, res) => {
   try {
     const { id } = req.params;
     const { date, name, type, premiums, commission, year, month, status, notes } = req.body;
-    const storedPeriod = deriveStoredPeriod({ date, year, month });
 
     const query = req.user.role === 'admin'
       ? { _id: id }
@@ -74,8 +71,8 @@ const updateInsurancePremium = async (req, res) => {
         ...(date ? { date: new Date(date) } : {}),
         name,
         type,
-        year: storedPeriod.year,
-        month: storedPeriod.month,
+        year,
+        month,
         premiums: premiums || 0,
         commission: commission || 0,
         status,

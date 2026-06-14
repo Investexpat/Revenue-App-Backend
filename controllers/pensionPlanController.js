@@ -1,27 +1,29 @@
 const PensionPlan = require("../models/PensionPlan");
 const mongoose = require('mongoose');
-const { deriveStoredPeriod, matchesPeriod } = require("../utils/period");
+const { matchesPeriod } = require("../utils/period");
+const { calculatePensionMetrics } = require("../utils/pension");
 
 const createPensionPlan = async (req, res) => {
   try {
-    const { date, name, amount, year, month, bws, commission, period } = req.body;
+    const { date, name, amount, year, month, period } = req.body;
 
     if (!name) {
       return res.status(400).json({ message: "Name is required" });
     }
 
-    const storedPeriod = deriveStoredPeriod({ date, year, month });
+    const nextPeriod = period || 'monthly';
+    const metrics = calculatePensionMetrics({ amount, years: year, period: nextPeriod });
 
     const pensionPlan = await PensionPlan.create({
       userId: req.user.userId,
       date: date ? new Date(date) : new Date(),
       name,
       amount: amount || 0,
-      year: storedPeriod.year,
-      month: storedPeriod.month,
-      bws: bws || 0,
-      commission: commission || 0,
-      period: period || 'yearly',
+      year,
+      month,
+      bws: metrics.bws,
+      commission: metrics.commission,
+      period: nextPeriod,
     });
 
     res.status(201).json({
@@ -71,8 +73,9 @@ const updatePensionPlan = async (req, res) => {
       return res.status(400).json({ message: "Invalid plan ID" });
     }
 
-    const { date, name, amount, year, month, bws, commission, period } = req.body;
-    const storedPeriod = deriveStoredPeriod({ date, year, month });
+    const { date, name, amount, year, month, period } = req.body;
+    const nextPeriod = period || 'monthly';
+    const metrics = calculatePensionMetrics({ amount, years: year, period: nextPeriod });
 
     const query = req.user.role === 'admin'
       ? { _id: id }
@@ -84,11 +87,11 @@ const updatePensionPlan = async (req, res) => {
         ...(date ? { date: new Date(date) } : {}),
         name,
         amount,
-        year: storedPeriod.year,
-        month: storedPeriod.month,
-        bws,
-        commission,
-        period,
+        year,
+        month,
+        bws: metrics.bws,
+        commission: metrics.commission,
+        period: nextPeriod,
       },
       { new: true }
     );
