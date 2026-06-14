@@ -5,6 +5,8 @@ const insurancePremiumSchema = new mongoose.Schema({
   date: { type: Date },
   name: { type: String, required: true },
   type: { type: String, required: true },
+  year: { type: String },
+  month: { type: String },
   premiums: { type: Number, default: 0 },
   commission: { type: Number, default: 0 },
   notes: { type: String },

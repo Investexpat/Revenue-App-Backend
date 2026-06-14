@@ -1,5 +1,6 @@
 const PensionPlan = require("../models/PensionPlan");
 const mongoose = require('mongoose');
+const { deriveStoredPeriod, matchesPeriod } = require("../utils/period");
 
 const createPensionPlan = async (req, res) => {
   try {
@@ -9,13 +10,15 @@ const createPensionPlan = async (req, res) => {
       return res.status(400).json({ message: "Name is required" });
     }
 
+    const storedPeriod = deriveStoredPeriod({ date, year, month });
+
     const pensionPlan = await PensionPlan.create({
       userId: req.user.userId,
       date: date ? new Date(date) : new Date(),
       name,
       amount: amount || 0,
-      year,
-      month,
+      year: storedPeriod.year,
+      month: storedPeriod.month,
       bws: bws || 0,
       commission: commission || 0,
       period: period || 'yearly',
@@ -51,15 +54,7 @@ const getPensionPlans = async (req, res) => {
     let filtered = pensionPlans;
     
     if (req.query.year || req.query.month) {
-      filtered = pensionPlans.filter(plan => {
-        const ref = new Date(plan.date || plan.createdAt);
-        const planYear = ref.getFullYear().toString();
-        const planMonth = (ref.getMonth() + 1).toString();
-        
-        if (req.query.year && req.query.year !== planYear) return false;
-        if (req.query.month && req.query.month !== planMonth) return false;
-        return true;
-      });
+      filtered = pensionPlans.filter((plan) => matchesPeriod(plan, req.query));
     }
     
     res.json(filtered);
@@ -77,6 +72,7 @@ const updatePensionPlan = async (req, res) => {
     }
 
     const { date, name, amount, year, month, bws, commission, period } = req.body;
+    const storedPeriod = deriveStoredPeriod({ date, year, month });
 
     const query = req.user.role === 'admin'
       ? { _id: id }
@@ -84,7 +80,16 @@ const updatePensionPlan = async (req, res) => {
 
     const pensionPlan = await PensionPlan.findOneAndUpdate(
       query,
-      { ...(date ? { date: new Date(date) } : {}), name, amount, year, month, bws, commission, period },
+      {
+        ...(date ? { date: new Date(date) } : {}),
+        name,
+        amount,
+        year: storedPeriod.year,
+        month: storedPeriod.month,
+        bws,
+        commission,
+        period,
+      },
       { new: true }
     );
 

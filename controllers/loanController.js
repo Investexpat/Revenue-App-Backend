@@ -1,4 +1,5 @@
 const Loan = require("../models/Loan");
+const { matchesPeriod } = require("../utils/period");
 
 const calculateCommission = (amount, bagPercent) => {
   return (Number(amount) * Number(bagPercent)) / 100;
@@ -50,15 +51,7 @@ const getLoans = async (req, res) => {
     let filtered = loans;
     
     if (req.query.year || req.query.month) {
-      filtered = loans.filter(loan => {
-        const ref = new Date(loan.date || loan.createdAt);
-        const loanYear = ref.getFullYear().toString();
-        const loanMonth = (ref.getMonth() + 1).toString();
-
-        if (req.query.year && req.query.year !== loanYear) return false;
-        if (req.query.month && req.query.month !== loanMonth) return false;
-        return true;
-      });
+      filtered = loans.filter((loan) => matchesPeriod(loan, req.query));
     }
     
     res.json(filtered);

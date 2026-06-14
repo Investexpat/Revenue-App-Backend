@@ -1,4 +1,5 @@
 const Membership = require("../models/Membership");
+const { matchesPeriod } = require("../utils/period");
 
 const createMembership = async (req, res) => {
   try {
@@ -32,14 +33,7 @@ const getMemberships = async (req, res) => {
 
     let filtered = memberships;
     if (req.query.year || req.query.month) {
-      filtered = memberships.filter((m) => {
-        const ref = new Date(m.date || m.createdAt);
-        const y = ref.getFullYear().toString();
-        const mo = (ref.getMonth() + 1).toString();
-        if (req.query.year && req.query.year !== y) return false;
-        if (req.query.month && req.query.month !== mo) return false;
-        return true;
-      });
+      filtered = memberships.filter((m) => matchesPeriod(m, req.query));
     }
 
     res.json(filtered);

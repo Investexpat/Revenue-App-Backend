@@ -1,4 +1,5 @@
 const Investment = require("../models/Investment");
+const { matchesPeriod } = require("../utils/period");
 
 const calculateAgioCharge = (investedAssets, agioPercent) => {
   return (Number(investedAssets) * Number(agioPercent)) / 100;
@@ -65,15 +66,7 @@ const getInvestments = async (req, res) => {
     let filtered = investments;
     
     if (req.query.year || req.query.month) {
-      filtered = investments.filter(inv => {
-        const ref = new Date(inv.date || inv.createdAt);
-        const invYear = ref.getFullYear().toString();
-        const invMonth = (ref.getMonth() + 1).toString();
-        
-        if (req.query.year && req.query.year !== invYear) return false;
-        if (req.query.month && req.query.month !== invMonth) return false;
-        return true;
-      });
+      filtered = investments.filter((inv) => matchesPeriod(inv, req.query));
     }
     
     res.json(filtered);

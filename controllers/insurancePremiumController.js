@@ -1,18 +1,23 @@
 const InsurancePremium = require("../models/InsurancePremium");
+const { deriveStoredPeriod, matchesPeriod } = require("../utils/period");
 
 const createInsurancePremium = async (req, res) => {
   try {
-    const { date, name, type, premiums, commission, notes } = req.body;
+    const { date, name, type, premiums, commission, year, month, notes } = req.body;
 
     if (!name || !type) {
       return res.status(400).json({ message: "Name and type are required" });
     }
+
+    const storedPeriod = deriveStoredPeriod({ date, year, month });
 
     const insurancePremium = await InsurancePremium.create({
       userId: req.user.userId,
       date: date ? new Date(date) : new Date(),
       name,
       type,
+      year: storedPeriod.year,
+      month: storedPeriod.month,
       premiums: premiums || 0,
       commission: commission || 0,
       notes,
@@ -44,15 +49,7 @@ const getInsurancePremiums = async (req, res) => {
     let filtered = insurancePremiums;
     
     if (req.query.year || req.query.month) {
-      filtered = insurancePremiums.filter(ins => {
-        const ref = new Date(ins.date || ins.createdAt);
-        const insYear = ref.getFullYear().toString();
-        const insMonth = (ref.getMonth() + 1).toString();
-        
-        if (req.query.year && req.query.year !== insYear) return false;
-        if (req.query.month && req.query.month !== insMonth) return false;
-        return true;
-      });
+      filtered = insurancePremiums.filter((ins) => matchesPeriod(ins, req.query));
     }
     
     res.json(filtered);
@@ -64,7 +61,8 @@ const getInsurancePremiums = async (req, res) => {
 const updateInsurancePremium = async (req, res) => {
   try {
     const { id } = req.params;
-    const { date, name, type, premiums, commission, status, notes } = req.body;
+    const { date, name, type, premiums, commission, year, month, status, notes } = req.body;
+    const storedPeriod = deriveStoredPeriod({ date, year, month });
 
     const query = req.user.role === 'admin'
       ? { _id: id }
@@ -76,6 +74,8 @@ const updateInsurancePremium = async (req, res) => {
         ...(date ? { date: new Date(date) } : {}),
         name,
         type,
+        year: storedPeriod.year,
+        month: storedPeriod.month,
         premiums: premiums || 0,
         commission: commission || 0,
         status,

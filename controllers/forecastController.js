@@ -1,5 +1,6 @@
 const Forecast = require("../models/Forecast");
 const mongoose = require('mongoose');
+const { deriveStoredPeriod, matchesPeriod } = require("../utils/period");
 
 const createForecast = async (req, res) => {
   try {
@@ -9,6 +10,8 @@ const createForecast = async (req, res) => {
       return res.status(400).json({ message: "Client name is required" });
     }
 
+    const period = deriveStoredPeriod({ date, year, month });
+
     const forecast = await Forecast.create({
       userId: req.user.userId,
       date: date ? new Date(date) : new Date(),
@@ -16,8 +19,8 @@ const createForecast = async (req, res) => {
       advisingOn,
       expectedRevenue: expectedRevenue || 0,
       actualRevenue: actualRevenue || 0,
-      year,
-      month,
+      year: period.year,
+      month: period.month,
     });
 
     res.status(201).json({
@@ -46,15 +49,7 @@ const getForecasts = async (req, res) => {
     let filtered = forecasts;
     
     if (req.query.year || req.query.month) {
-      filtered = forecasts.filter(forecast => {
-        const ref = new Date(forecast.date || forecast.createdAt);
-        const forecastYear = ref.getFullYear().toString();
-        const forecastMonth = (ref.getMonth() + 1).toString();
-        
-        if (req.query.year && req.query.year !== forecastYear) return false;
-        if (req.query.month && req.query.month !== forecastMonth) return false;
-        return true;
-      });
+      filtered = forecasts.filter((forecast) => matchesPeriod(forecast, req.query));
     }
     
     res.json(filtered);
@@ -72,6 +67,7 @@ const updateForecast = async (req, res) => {
     }
 
     const { date, clientName, advisingOn, expectedRevenue, actualRevenue, year, month } = req.body;
+    const period = deriveStoredPeriod({ date, year, month });
 
     const query = req.user.role === 'admin'
       ? { _id: id }
@@ -79,7 +75,15 @@ const updateForecast = async (req, res) => {
 
     const forecast = await Forecast.findOneAndUpdate(
       query,
-      { ...(date ? { date: new Date(date) } : {}), clientName, advisingOn, expectedRevenue, actualRevenue, year, month },
+      {
+        ...(date ? { date: new Date(date) } : {}),
+        clientName,
+        advisingOn,
+        expectedRevenue,
+        actualRevenue,
+        year: period.year,
+        month: period.month,
+      },
       { new: true }
     );
 
