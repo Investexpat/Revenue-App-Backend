@@ -44,7 +44,10 @@ const getForecasts = async (req, res) => {
       query.userId = req.user.userId;
     }
 
-    const forecasts = await Forecast.find(query).sort({ createdAt: -1 });
+    const forecasts = await Forecast.find(query).sort({
+  date: 1,
+  createdAt: 1,
+});
     
     let filtered = forecasts;
     
