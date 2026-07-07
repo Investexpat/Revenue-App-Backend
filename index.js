@@ -96,7 +96,7 @@ const adminOnly = (req, res, next) => {
   next();
 };
 
-app.get('/users/list', verifyToken, adminOnly, async (req, res) => {
+app.get('/users/list', verifyToken, async (req, res) => {
   try {
     const users = await User.find({}, '-password').sort({ createdAt: -1 }).lean();
     const normalized = users.map((u) => ({
