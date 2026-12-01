@@ -4,7 +4,22 @@ const { deriveStoredPeriod, matchesPeriod } = require("../utils/period");
 
 const createForecast = async (req, res) => {
   try {
-    const { date, clientName, advisingOn, expectedRevenue, actualRevenue, year, month } = req.body;
+    const {
+      date,
+      clientName,
+      advisingOn,
+      expectedRevenue,
+      actualRevenue,
+      currency,
+      status,
+      aivaContactId,
+      aivaOpportunityId,
+      advisor,
+      revenueType,
+      originalPaymentId,
+      year,
+      month,
+    } = req.body;
 
     if (!clientName) {
       return res.status(400).json({ message: "Client name is required" });
@@ -19,6 +34,13 @@ const createForecast = async (req, res) => {
       advisingOn,
       expectedRevenue: expectedRevenue || 0,
       actualRevenue: actualRevenue || 0,
+      currency: currency || 'EUR',
+      status: status || 'paid',
+      aivaContactId,
+      aivaOpportunityId,
+      advisor,
+      revenueType,
+      originalPaymentId,
       year: period.year,
       month: period.month,
     });
@@ -69,7 +91,22 @@ const updateForecast = async (req, res) => {
       return res.status(400).json({ message: "Invalid forecast ID" });
     }
 
-    const { date, clientName, advisingOn, expectedRevenue, actualRevenue, year, month } = req.body;
+    const {
+      date,
+      clientName,
+      advisingOn,
+      expectedRevenue,
+      actualRevenue,
+      currency,
+      status,
+      aivaContactId,
+      aivaOpportunityId,
+      advisor,
+      revenueType,
+      originalPaymentId,
+      year,
+      month,
+    } = req.body;
     const period = deriveStoredPeriod({ date, year, month });
 
     const query = req.user.role === 'admin'
@@ -84,6 +121,13 @@ const updateForecast = async (req, res) => {
         advisingOn,
         expectedRevenue,
         actualRevenue,
+        ...(currency !== undefined ? { currency } : {}),
+        ...(status !== undefined ? { status } : {}),
+        ...(aivaContactId !== undefined ? { aivaContactId } : {}),
+        ...(aivaOpportunityId !== undefined ? { aivaOpportunityId } : {}),
+        ...(advisor !== undefined ? { advisor } : {}),
+        ...(revenueType !== undefined ? { revenueType } : {}),
+        ...(originalPaymentId !== undefined ? { originalPaymentId } : {}),
         year: period.year,
         month: period.month,
       },
